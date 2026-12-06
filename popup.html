@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeClean</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="EdgeClean Logo" class="logo" />
+        <div class="brand-text">
+          <h1>EdgeClean</h1>
+          <span class="subtitle">Storage & Privacy Cleaner</span>
+        </div>
+      </div>
+      <span class="badge" id="whitelistBadge">0 protected</span>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="clean" role="tab">Clean</button>
+      <button class="tab" data-tab="inspect" role="tab">
+        Inspect <span class="pill-count" id="inspectBadge">0</span>
+      </button>
+      <button class="tab" data-tab="whitelist" role="tab">Whitelist & Auto</button>
+    </nav>
+
+    <!-- TAB 1: CLEAN -->
+    <main class="panel active" id="panel-clean">
+      <section class="card current-site-card">
+        <div class="site-info">
+          <span class="site-label">Current tab</span>
+          <strong class="site-domain" id="currentDomain">Checking…</strong>
+        </div>
+        <button class="btn btn-subtle btn-sm" id="toggleCurrentSite" disabled>Keep Site</button>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
+          <div class="row-title">Time range</div>
+          <select id="timeRange" class="select">
+            <option value="all">All time</option>
+            <option value="week">Last 7 days</option>
+            <option value="day">Last 24 hours</option>
+            <option value="hour">Last hour</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="card toggles-card">
+        <label class="toggle-row">
+          <div class="toggle-text">
+            <span class="row-title">Cookies</span>
+            <span class="row-desc">Unlisted sites only</span>
+          </div>
+          <input type="checkbox" id="optCookies" class="switch" />
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-text">
+            <span class="row-title">Site data & storage</span>
+            <span class="row-desc">Unlisted sites only</span>
+          </div>
+          <input type="checkbox" id="optStorage" class="switch" />
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-text">
+            <span class="row-title">Browsing history</span>
+            <span class="row-desc">Unlisted sites only</span>
+          </div>
+          <input type="checkbox" id="optHistory" class="switch" />
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-text">
+            <span class="row-title">Cached files</span>
+            <span class="row-desc">Frees space without signing you out</span>
+          </div>
+          <input type="checkbox" id="optCache" class="switch" />
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-text">
+            <span class="row-title">Download history</span>
+            <span class="row-desc">Clears the list, not your files</span>
+          </div>
+          <input type="checkbox" id="optDownloads" class="switch" />
+        </label>
+
+        <label class="toggle-row">
+          <div class="toggle-text">
+            <span class="row-title">Saved form data</span>
+          </div>
+          <input type="checkbox" id="optFormData" class="switch" />
+        </label>
+      </section>
+
+      <div class="actions">
+        <button class="btn btn-secondary" id="btnPreview">Preview</button>
+        <button class="btn btn-primary" id="btnClean">Clean Now</button>
+      </div>
+
+      <section class="status-card hidden" id="statusCard"></section>
+      <div class="footer-note" id="statsFooter"></div>
+    </main>
+
+    <!-- TAB 2: DOMAIN INSPECTOR -->
+    <main class="panel" id="panel-inspect">
+      <div class="inspect-toolbar">
+        <input type="search" id="inspectSearch" class="input" placeholder="Filter sites…" />
+        <button class="btn btn-subtle btn-sm" id="btnRefreshInspect">Refresh</button>
+      </div>
+      <div class="inspect-summary" id="inspectSummary">Scanning…</div>
+      <div class="domain-list" id="inspectList"></div>
+    </main>
+
+    <!-- TAB 3: WHITELIST & AUTOMATION -->
+    <main class="panel" id="panel-whitelist">
+      <section class="card">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <div class="row-title">Popular sites</div>
+          <span class="muted-count" id="presetCount">0</span>
+        </div>
+        <div class="preset-grid" id="presetGrid"></div>
+      </section>
+
+      <section class="card">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <span class="row-title">My saved sites</span>
+          <button class="btn btn-subtle btn-sm" id="btnAddOpenTabs">+ Add Open Tabs</button>
+        </div>
+        <div class="quick-add">
+          <input type="text" id="quickAddInput" class="input" placeholder="Add site (e.g. example.com)" />
+          <button class="btn btn-secondary btn-sm" id="btnQuickAdd">Add</button>
+        </div>
+        <textarea id="whitelistEditor" class="textarea" spellcheck="false" placeholder="One site per line…"></textarea>
+        <div class="wl-actions">
+          <button class="btn btn-subtle btn-sm" id="btnImport">Import .txt</button>
+          <button class="btn btn-subtle btn-sm" id="btnExport">Export .txt</button>
+          <button class="btn btn-danger-subtle btn-sm" id="btnClearCustom">Clear</button>
+          <input type="file" id="importFile" accept=".txt,text/plain" hidden />
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
+          <div class="row-title">Auto-clean</div>
+          <select id="autoSchedule" class="select">
+            <option value="off">Off</option>
+            <option value="startup">On startup</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </div>
+        <div class="auto-suboptions" id="autoSuboptions">
+          <label class="mini-check">
+            <input type="checkbox" id="optAutoCache" />
+            <span>Include cached files</span>
+          </label>
+          <label class="mini-check">
+            <input type="checkbox" id="optAutoHistory" />
+            <span>Include browsing history</span>
+          </label>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
