@@ -1,11 +1,9 @@
 import { PRESET_CATEGORIES } from "./presets.js";
 import {
   normalizeDomain,
-  getEffectiveWhitelist,
   isKeptDomain,
   loadState,
   saveCustomWhitelist,
-  saveEnabledPresets,
   saveSettings,
   inspectUnlistedDomains,
   runCleanup
@@ -13,7 +11,6 @@ import {
 
 let state = {
   customWhitelist: [],
-  enabledPresets: {},
   settings: {},
   lastRun: null,
   stats: { totalCookiesDeleted: 0, totalHistoryDeleted: 0, totalRuns: 0 }
@@ -47,7 +44,6 @@ const inspectList = document.getElementById("inspectList");
 const btnRefreshInspect = document.getElementById("btnRefreshInspect");
 
 const presetGrid = document.getElementById("presetGrid");
-const presetCount = document.getElementById("presetCount");
 const btnAddOpenTabs = document.getElementById("btnAddOpenTabs");
 const quickAddInput = document.getElementById("quickAddInput");
 const btnQuickAdd = document.getElementById("btnQuickAdd");
@@ -73,17 +69,20 @@ document.querySelectorAll(".tab").forEach((btn) => {
   });
 });
 
-function effectiveList() {
-  return getEffectiveWhitelist(state.customWhitelist, state.enabledPresets);
+function isCategoryActive(catDomains) {
+  const currentSet = new Set(state.customWhitelist);
+  let matched = 0;
+  for (const d of catDomains) {
+    if (currentSet.has(normalizeDomain(d))) matched++;
+  }
+  return matched >= Math.ceil(catDomains.length / 2);
 }
 
 function renderPresets() {
   presetGrid.innerHTML = "";
-  let activePresetDomains = 0;
 
-  for (const [key, cat] of Object.entries(PRESET_CATEGORIES)) {
-    const isOn = Boolean(state.enabledPresets[key]);
-    if (isOn) activePresetDomains += cat.domains.length;
+  for (const [, cat] of Object.entries(PRESET_CATEGORIES)) {
+    const isOn = isCategoryActive(cat.domains);
 
     const btn = document.createElement("button");
     btn.type = "button";
@@ -93,23 +92,29 @@ function renderPresets() {
         <span class="chip-check">${isOn ? "✓" : "○"}</span>
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cat.label}</span>
       </span>
-      <span class="chip-meta">${cat.domains.length}</span>
     `;
     btn.addEventListener("click", async () => {
-      state.enabledPresets[key] = !state.enabledPresets[key];
-      state.enabledPresets = await saveEnabledPresets(state.enabledPresets);
+      const catSet = new Set(cat.domains.map(normalizeDomain));
+      if (isOn) {
+        state.customWhitelist = await saveCustomWhitelist(
+          state.customWhitelist.filter((d) => !catSet.has(d))
+        );
+      } else {
+        state.customWhitelist = await saveCustomWhitelist([
+          ...state.customWhitelist,
+          ...cat.domains
+        ]);
+      }
       renderWhitelistUI();
       refreshInspector();
     });
     presetGrid.appendChild(btn);
   }
-  presetCount.textContent = `${activePresetDomains} sites`;
 }
 
 function renderWhitelistUI() {
   renderPresets();
-  const total = effectiveList().length;
-  whitelistBadge.textContent = `${total} protected`;
+  whitelistBadge.textContent = `${state.customWhitelist.length} protected`;
   whitelistEditor.value = state.customWhitelist.join("\n");
   updateCurrentSiteButton();
 }
@@ -168,32 +173,25 @@ function updateCurrentSiteButton() {
     toggleCurrentSiteBtn.className = "btn btn-subtle btn-sm";
     return;
   }
-  const inCustom = isKeptDomain(currentTabDomain, state.customWhitelist);
-  const inEffective = isKeptDomain(currentTabDomain, effectiveList());
-
-  if (inCustom) {
+  const protectedNow = isKeptDomain(currentTabDomain, state.customWhitelist);
+  if (protectedNow) {
     toggleCurrentSiteBtn.textContent = "✓ Protected";
     toggleCurrentSiteBtn.className = "btn btn-protected btn-sm";
-    toggleCurrentSiteBtn.title = "Click to remove from My Custom Sites";
-  } else if (inEffective) {
-    toggleCurrentSiteBtn.textContent = "✓ Preset";
-    toggleCurrentSiteBtn.className = "btn btn-protected btn-sm";
-    toggleCurrentSiteBtn.title = "Protected by an enabled Popular Site Preset";
+    toggleCurrentSiteBtn.title = "Click to remove from saved sites";
   } else {
     toggleCurrentSiteBtn.textContent = "+ Keep Site";
     toggleCurrentSiteBtn.className = "btn btn-subtle btn-sm";
-    toggleCurrentSiteBtn.title = "Add to My Custom Sites";
+    toggleCurrentSiteBtn.title = "Add to saved sites";
   }
 }
 
 toggleCurrentSiteBtn.addEventListener("click", async () => {
   if (!currentTabDomain) return;
-  const inCustom = isKeptDomain(currentTabDomain, state.customWhitelist);
-  if (inCustom) {
+  if (isKeptDomain(currentTabDomain, state.customWhitelist)) {
     state.customWhitelist = await saveCustomWhitelist(
       state.customWhitelist.filter((d) => !(currentTabDomain === d || currentTabDomain.endsWith("." + d)))
     );
-  } else if (!isKeptDomain(currentTabDomain, effectiveList())) {
+  } else {
     state.customWhitelist = await saveCustomWhitelist([currentTabDomain, ...state.customWhitelist]);
   }
   renderWhitelistUI();
@@ -235,13 +233,13 @@ function formatSummary(res) {
     lines.push(`• Unlisted history entries: ${res.dryRun ? "would delete" : "deleted"} ${res.deletedHistory}`);
   }
   if (state.settings.cleanCache) {
-    lines.push(`• Browser HTTP cache: ${res.dryRun ? "will be cleared" : "cleared"}`);
+    lines.push(`• Cached files: ${res.dryRun ? "will be cleared" : "cleared"}`);
   }
   if (state.settings.cleanDownloads) {
-    lines.push(`• Download log entries: ${res.dryRun ? "would clear" : "cleared"} ${res.deletedDownloads}`);
+    lines.push(`• Download history entries: ${res.dryRun ? "would clear" : "cleared"} ${res.deletedDownloads}`);
   }
   if (state.settings.cleanFormData) {
-    lines.push(`• Autofill form data: ${res.dryRun ? "will be cleared" : "cleared"}`);
+    lines.push(`• Saved form data: ${res.dryRun ? "will be cleared" : "cleared"}`);
   }
   if (res.notes.length > 0) {
     lines.push(...res.notes.map((n) => "• Note: " + n));
@@ -258,7 +256,6 @@ async function handleAction(dryRun) {
   try {
     const res = await runCleanup({
       customWhitelist: state.customWhitelist,
-      enabledPresets: state.enabledPresets,
       settings: state.settings,
       dryRun
     });
@@ -282,7 +279,7 @@ btnClean.addEventListener("click", () => handleAction(false));
 
 // Domain Inspector
 async function refreshInspector() {
-  lastInspectResult = await inspectUnlistedDomains(effectiveList());
+  lastInspectResult = await inspectUnlistedDomains(state.customWhitelist);
   inspectBadge.textContent = String(lastInspectResult.unlistedDomains.length);
   renderInspectorList();
 }
@@ -295,14 +292,14 @@ function renderInspectorList() {
   );
 
   inspectSummary.textContent =
-    `${lastInspectResult.unlistedDomains.length} unlisted domains (${lastInspectResult.unlistedCookies} cookies) • ${lastInspectResult.keptCookies} protected cookies`;
+    `${lastInspectResult.unlistedDomains.length} unlisted sites (${lastInspectResult.unlistedCookies} cookies) • ${lastInspectResult.keptCookies} protected cookies`;
 
   inspectList.innerHTML = "";
   if (filtered.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
     empty.textContent = q
-      ? "No unlisted domains match your filter."
+      ? "No unlisted sites match your filter."
       : "All clean! Every stored cookie belongs to your whitelist.";
     inspectList.appendChild(empty);
     return;
@@ -344,13 +341,14 @@ function renderInspectorList() {
 inspectSearch.addEventListener("input", renderInspectorList);
 btnRefreshInspect.addEventListener("click", refreshInspector);
 
-// Custom Whitelist Editor
+// Whitelist Editor
 whitelistEditor.addEventListener("input", () => {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     const lines = whitelistEditor.value.split("\n");
     state.customWhitelist = await saveCustomWhitelist(lines);
-    whitelistBadge.textContent = `${effectiveList().length} protected`;
+    renderPresets();
+    whitelistBadge.textContent = `${state.customWhitelist.length} protected`;
     updateCurrentSiteButton();
     refreshInspector();
   }, 400);
@@ -377,7 +375,7 @@ btnAddOpenTabs.addEventListener("click", async () => {
     if (tab.url && (tab.url.startsWith("http://") || tab.url.startsWith("https://"))) {
       try {
         const d = normalizeDomain(new URL(tab.url).hostname);
-        if (d && !isKeptDomain(d, effectiveList())) {
+        if (d && !isKeptDomain(d, state.customWhitelist)) {
           found.push(d);
         }
       } catch {
@@ -400,7 +398,7 @@ btnExport.addEventListener("click", () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "edgeclean-custom-whitelist.txt";
+  a.download = "edgeclean-whitelist.txt";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
@@ -419,7 +417,7 @@ importFile.addEventListener("change", async (e) => {
 
 btnClearCustom.addEventListener("click", async () => {
   if (state.customWhitelist.length === 0) return;
-  if (!confirm("Clear all domains from My Custom Sites? (Your enabled presets will remain active.)")) return;
+  if (!confirm("Clear all saved sites from your whitelist?")) return;
   state.customWhitelist = await saveCustomWhitelist([]);
   renderWhitelistUI();
   refreshInspector();

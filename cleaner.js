@@ -27,26 +27,20 @@ export function normalizeDomain(input) {
   return s;
 }
 
-export function getEffectiveWhitelist(customWhitelist, enabledPresets) {
+export function getDefaultPresetDomains() {
   const set = new Set();
   for (const [key, cat] of Object.entries(PRESET_CATEGORIES)) {
-    if (enabledPresets && enabledPresets[key]) {
-      for (const d of cat.domains) {
-        set.add(normalizeDomain(d));
-      }
+    if (DEFAULT_ENABLED_PRESETS[key]) {
+      for (const d of cat.domains) set.add(normalizeDomain(d));
     }
-  }
-  for (const d of customWhitelist || []) {
-    const clean = normalizeDomain(d);
-    if (clean) set.add(clean);
   }
   return Array.from(set);
 }
 
-export function isKeptDomain(hostname, effectiveKeepList) {
+export function isKeptDomain(hostname, keepList) {
   const clean = normalizeDomain(hostname);
   if (!clean) return false;
-  return effectiveKeepList.some((k) => clean === k || clean.endsWith("." + k));
+  return keepList.some((k) => clean === k || clean.endsWith("." + k));
 }
 
 export function getSinceTimestamp(timeRange) {
@@ -67,18 +61,22 @@ export function getSinceTimestamp(timeRange) {
 export async function loadState() {
   const stored = await chrome.storage.local.get([
     "customWhitelist",
-    "enabledPresets",
+    "whitelistInitialized",
     "settings",
     "lastRun",
     "stats"
   ]);
-  const customWhitelist = Array.isArray(stored.customWhitelist) ? stored.customWhitelist : [];
-  const enabledPresets = { ...DEFAULT_ENABLED_PRESETS, ...(stored.enabledPresets || {}) };
+
+  let customWhitelist = Array.isArray(stored.customWhitelist) ? stored.customWhitelist : [];
+  if (!stored.whitelistInitialized && customWhitelist.length === 0) {
+    customWhitelist = getDefaultPresetDomains();
+    await chrome.storage.local.set({ customWhitelist, whitelistInitialized: true });
+  }
+
   const settings = { ...DEFAULT_SETTINGS, ...(stored.settings || {}) };
   const stats = { ...DEFAULT_STATS, ...(stored.stats || {}) };
   return {
     customWhitelist,
-    enabledPresets,
     settings,
     lastRun: stored.lastRun || null,
     stats
@@ -87,14 +85,8 @@ export async function loadState() {
 
 export async function saveCustomWhitelist(list) {
   const cleaned = Array.from(new Set(list.map(normalizeDomain).filter(Boolean)));
-  await chrome.storage.local.set({ customWhitelist: cleaned });
+  await chrome.storage.local.set({ customWhitelist: cleaned, whitelistInitialized: true });
   return cleaned;
-}
-
-export async function saveEnabledPresets(enabledPresets) {
-  const merged = { ...DEFAULT_ENABLED_PRESETS, ...enabledPresets };
-  await chrome.storage.local.set({ enabledPresets: merged });
-  return merged;
 }
 
 export async function saveSettings(settings) {
@@ -127,14 +119,14 @@ function buildExcludeOrigins(keepList, keptCookies) {
   return Array.from(origins);
 }
 
-export async function inspectUnlistedDomains(effectiveKeepList) {
+export async function inspectUnlistedDomains(keepList) {
   const allCookies = await getAllCookiesSafe();
   const map = new Map();
   let keptCookies = 0;
 
   for (const cookie of allCookies) {
     const clean = cookie.domain.toLowerCase().replace(/^\./, "");
-    if (isKeptDomain(clean, effectiveKeepList)) {
+    if (isKeptDomain(clean, keepList)) {
       keptCookies++;
     } else {
       map.set(clean, (map.get(clean) || 0) + 1);
@@ -153,8 +145,8 @@ export async function inspectUnlistedDomains(effectiveKeepList) {
   };
 }
 
-export async function runCleanup({ customWhitelist, enabledPresets, settings, dryRun = false }) {
-  const keepList = getEffectiveWhitelist(customWhitelist, enabledPresets);
+export async function runCleanup({ customWhitelist, settings, dryRun = false }) {
+  const keepList = customWhitelist || [];
   const since = getSinceTimestamp(settings.timeRange);
 
   const summary = {
@@ -242,7 +234,6 @@ export async function runCleanup({ customWhitelist, enabledPresets, settings, dr
     return summary;
   }
 
-  // Batched cookie deletion
   if (settings.cleanCookies) {
     const batchSize = 50;
     for (let i = 0; i < cookiesToDelete.length; i += batchSize) {
@@ -265,7 +256,6 @@ export async function runCleanup({ customWhitelist, enabledPresets, settings, dr
     }
   }
 
-  // Unlisted site storage cleanup
   if (settings.cleanStorage && chrome.browsingData) {
     try {
       const excludeOrigins = buildExcludeOrigins(keepList, keptCookiesList);
@@ -285,7 +275,6 @@ export async function runCleanup({ customWhitelist, enabledPresets, settings, dr
     }
   }
 
-  // Selective history cleanup
   if (settings.cleanHistory && historyUrlsToDelete.length > 0 && chrome.history) {
     const batchSize = 50;
     for (let i = 0; i < historyUrlsToDelete.length; i += batchSize) {
@@ -303,7 +292,6 @@ export async function runCleanup({ customWhitelist, enabledPresets, settings, dr
     }
   }
 
-  // Browser HTTP cache cleanup
   if (settings.cleanCache && chrome.browsingData) {
     try {
       await chrome.browsingData.removeCache({ since });
@@ -313,7 +301,6 @@ export async function runCleanup({ customWhitelist, enabledPresets, settings, dr
     }
   }
 
-  // Download history log cleanup
   if (settings.cleanDownloads && downloadIdsToErase.length > 0 && chrome.downloads) {
     for (const id of downloadIdsToErase) {
       try {
@@ -325,7 +312,6 @@ export async function runCleanup({ customWhitelist, enabledPresets, settings, dr
     }
   }
 
-  // Autofill form data cleanup
   if (settings.cleanFormData && chrome.browsingData) {
     try {
       await chrome.browsingData.removeFormData({ since });
@@ -335,7 +321,6 @@ export async function runCleanup({ customWhitelist, enabledPresets, settings, dr
     }
   }
 
-  // Update lifetime stats
   const stored = await chrome.storage.local.get(["stats"]);
   const prev = { ...DEFAULT_STATS, ...(stored.stats || {}) };
   const nextStats = {

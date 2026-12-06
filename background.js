@@ -1,5 +1,4 @@
-import { DEFAULT_ENABLED_PRESETS } from "./presets.js";
-import { DEFAULT_SETTINGS, loadState, runCleanup } from "./cleaner.js";
+import { DEFAULT_SETTINGS, getDefaultPresetDomains, loadState, runCleanup } from "./cleaner.js";
 
 const ALARM_NAME = "edgeclean_scheduled";
 
@@ -13,7 +12,7 @@ async function syncAlarm(schedule) {
 }
 
 async function runScheduledCleanup() {
-  const { customWhitelist, enabledPresets, settings } = await loadState();
+  const { customWhitelist, settings } = await loadState();
   const autoSettings = {
     ...DEFAULT_SETTINGS,
     cleanCookies: true,
@@ -24,13 +23,16 @@ async function runScheduledCleanup() {
     cleanFormData: false,
     timeRange: "all"
   };
-  await runCleanup({ customWhitelist, enabledPresets, settings: autoSettings, dryRun: false });
+  await runCleanup({ customWhitelist, settings: autoSettings, dryRun: false });
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
-  const stored = await chrome.storage.local.get(["enabledPresets", "settings"]);
-  if (!stored.enabledPresets) {
-    await chrome.storage.local.set({ enabledPresets: DEFAULT_ENABLED_PRESETS });
+  const stored = await chrome.storage.local.get(["whitelistInitialized", "customWhitelist", "settings"]);
+  if (!stored.whitelistInitialized && (!stored.customWhitelist || stored.customWhitelist.length === 0)) {
+    await chrome.storage.local.set({
+      customWhitelist: getDefaultPresetDomains(),
+      whitelistInitialized: true
+    });
   }
   const settings = { ...DEFAULT_SETTINGS, ...(stored.settings || {}) };
   await chrome.storage.local.set({ settings });
