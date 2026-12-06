@@ -15,4 +15,4 @@ EdgeClean requests only the browser permissions required to perform user-selecte
 - **`alarms`:** Triggers optional scheduled cleanups (startup, daily, or weekly).
 
 ## Contact
-For questions or privacy inquiries, please open an issue in the [EdgeClean GitHub repository](https://github.com/ordinarilyjohn/EdgeClean/issues).
+For questions or privacy inquiries, please open an issue in the [EdgeClean GitHub repository](https://github.com/realjohnwelch/EdgeClean/issues).

@@ -1,26 +1,21 @@
 # EdgeClean
 
-A lightweight, whitelist-based storage and privacy cleaner for Microsoft Edge.
-
-One-off websites quietly leave behind megabytes of unused cache, `IndexedDB`, `localStorage`, and tracking cookies. Built-in browser tools force a choice between wiping all browsing data—signing you out of every account—or deleting sites one by one in Settings. EdgeClean provides a practical middle ground: define the sites you actually use and clear everything else in one click.
-
-*Status: Public preview / in development (Manifest V3)*
+A lightweight, whitelist-based storage and privacy cleaner for Microsoft Edge. EdgeClean clears cookies, site storage, cache, and browsing history for unlisted websites while keeping your trusted accounts signed in.
 
 ## Features
-- **Whitelist-based cleaning:** Preserves cookies and site data for protected domains (including subdomains) while clearing unlisted sites.
-- **Storage & tracker removal:** Clears regular and partitioned (CHIPS) cookies along with `localStorage`, `IndexedDB`, Cache Storage, and Service Workers so unlisted sites are removed from Edge's site data list.
-- **Optional cleanup targets:** Independently toggle selective browsing history (unlisted domains only), HTTP cache, download history log (files on disk are never deleted), and autofill form data, with a configurable time range.
-- **Domain Inspector:** Review unlisted domains currently storing cookies and promote any of them to the whitelist before cleaning.
-- **Quick keep:** Protect or unprotect the active tab directly from the toolbar popup.
-- **Scheduled auto-clean:** Optional startup, daily, or weekly cleanups powered by Manifest V3 alarms, keeping idle background usage at zero.
-
-## Privacy
-EdgeClean runs 100% locally inside Microsoft Edge. There are no external servers, no analytics, and no telemetry. Whitelists and preferences are stored locally via `chrome.storage.local` and support `.txt` import and export.
-
-For full details, see [PRIVACY.md](PRIVACY.md).
+* **Smart Whitelist & Presets:** Toggle 6 built-in categories (489 vetted sites), add your own domains, protect all open tabs in one click, or import/export a `.txt` list.
+* **Selective Cleaning:** Clear unlisted cookies, site storage, browsing history, cached files, download history, and saved form data with an optional dry-run preview.
+* **Domain Inspector:** See every unlisted domain currently storing cookies and keep any site with one click.
+* **Scheduled Auto-Clean:** Run automatic cleanups on startup, daily, or weekly with zero idle background usage.
+* **Windows 11 Fluent UI:** Matches Edge's native light and dark themes.
 
 ## Installation
-Public preview build coming soon.
+1. Download the latest **`EdgeClean-v1.0.0.zip`** from the [Releases page](https://github.com/realjohnwelch/EdgeClean/releases/latest) and extract it to a permanent folder.
+2. Open `edge://extensions` in Microsoft Edge and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder.
+
+## Privacy
+EdgeClean runs 100% locally inside Microsoft Edge with zero telemetry and zero external network requests. Read the full [Privacy Policy](https://realjohnwelch.github.io/EdgeClean/PRIVACY).
 
 ## License
-Distributed under the MIT License. See [LICENSE](LICENSE) for details.
+MIT License — see [LICENSE](LICENSE) for details.
