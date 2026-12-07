@@ -3,6 +3,12 @@
 </p>
 <h1 align="center">EdgeClean</h1>
 
+<p align="center">
+  <a href="https://microsoftedge.microsoft.com/addons/detail/edgeclean/kjjmkfklcmjnhkocmkelofakedadfjck">
+    <img src="https://img.shields.io/badge/Microsoft%20Edge-Get%20from%20Edge%20Add--ons-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white" alt="Get EdgeClean from Microsoft Edge Add-ons" />
+  </a>
+</p>
+
 A lightweight, whitelist-based storage and privacy cleaner for Microsoft Edge. EdgeClean clears cookies, site storage, cache, and browsing history for unlisted websites while keeping your trusted accounts signed in.
 
 ## Features
@@ -19,6 +25,11 @@ A lightweight, whitelist-based storage and privacy cleaner for Microsoft Edge. E
 | ![Clean Tab](screenshots/screenshot1.png) | ![Inspect Tab](screenshots/screenshot2.png) | ![Whitelist Tab](screenshots/screenshot3.png) |
 
 ## Installation
+
+### Microsoft Edge Add-ons Store (Recommended)
+Install directly from the **[Microsoft Edge Add-ons Store](https://microsoftedge.microsoft.com/addons/detail/edgeclean/kjjmkfklcmjnhkocmkelofakedadfjck)** for automatic updates.
+
+### Manual Installation
 1. Download the latest **`EdgeClean-v1.0.0.zip`** from the [Releases page](https://github.com/realjohnwelch/EdgeClean/releases/latest) and extract it to a permanent folder.
 2. Open `edge://extensions` in Microsoft Edge and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder.
